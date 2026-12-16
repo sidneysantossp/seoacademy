@@ -4,6 +4,7 @@ const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const WHATSAPP_URL = "https://wa.me/5511996384376?text=Ol%C3%A1%2C%20conheci%20a%20SEO%20Academy%20e%20gostaria%20de%20falar%20com%20voc%C3%AAs.";
 const GENERIC_ERROR = "O acesso ainda não pôde ser solicitado. Fale com a SEO Academy pelo WhatsApp.";
 const PASSWORD_ITERATIONS = 100000;
+const ADMIN_RECOVERY_TOKEN_HASH = "dda67bab7a7ae95951e8ef2cd80d9c53e7e11e6f523affa8d7560b0c61f5a5f3";
 const SESSION_HOURS = 12;
 
 function readCookie(request, name) {
@@ -72,6 +73,39 @@ function loginPage(message = "") {
 function setupPage(message = "") {
   return adminShell("Primeiro acesso", '<section class="panel auth"><p class="eyebrow">Configuração inicial</p><h1 class="title">Criar acesso admin</h1><p class="muted">Defina uma senha exclusiva para administrar os contatos.</p><p class="notice">O código de ativação é de uso único e expira em 72 horas. Depois desta etapa, somente a senha criada será necessária.</p>' + (message ? '<p class="notice error">' + esc(message) + '</p>' : '') + '<form method="post" action="/admin/setup"><div class="field"><label for="setup_token">Código de primeiro acesso</label><input id="setup_token" name="setup_token" autocomplete="off" required></div><div class="field"><label for="password">Nova senha (mínimo 14 caracteres)</label><input id="password" name="password" type="password" minlength="14" autocomplete="new-password" required></div><div class="field"><label for="confirm">Confirmar senha</label><input id="confirm" name="confirm" type="password" minlength="14" autocomplete="new-password" required></div><button type="submit" style="width:100%">Ativar acesso administrativo</button></form></section>');
 }
+
+function recoveryPage(action) {
+  return adminShell("Recuperar acesso", '<section class="panel auth"><p class="eyebrow">Recuperação administrativa</p><h1 class="title">Defina sua senha</h1><p class="muted">Crie uma senha pessoal para acessar a gestão da newsletter. Este link funciona uma única vez.</p><form method="post" action="' + esc(action) + '"><div class="field"><label for="password">Nova senha (mínimo 14 caracteres)</label><input id="password" name="password" type="password" minlength="14" autocomplete="new-password" required></div><div class="field"><label for="confirm">Confirmar nova senha</label><input id="confirm" name="confirm" type="password" minlength="14" autocomplete="new-password" required></div><button type="submit" style="width:100%">Salvar senha e acessar</button></form></section>');
+}
+async function handleAdminRecovery(request, env, url) {
+  const db = env.NEWSLETTER_DB;
+  if (!db) return htmlResponse(adminShell("Indisponível", '<section class="panel"><h1 class="title">Recuperação indisponível</h1><p class="muted">Banco de dados não conectado.</p></section>'), 503);
+  const token = url.pathname.slice("/admin/recovery/".length);
+  if (!token || token.length > 128 || !safeEqual(await sha256(token), ADMIN_RECOVERY_TOKEN_HASH)) return new Response("Not found", { status: 404 });
+  const now = new Date().toISOString();
+  await db.prepare("INSERT OR IGNORE INTO admin_setup_tokens (id,token_hash,expires_at) VALUES (1,?,?)").bind(ADMIN_RECOVERY_TOKEN_HASH, new Date(Date.now() + 24 * 3600000).toISOString()).run();
+  const stored = await db.prepare("SELECT token_hash,expires_at FROM admin_setup_tokens WHERE id=1").first();
+  if (!stored || stored.expires_at <= now || !safeEqual(stored.token_hash, ADMIN_RECOVERY_TOKEN_HASH)) {
+    return htmlResponse(adminShell("Link expirado", '<section class="panel auth"><h1 class="title">Link expirado ou utilizado</h1><p class="muted">Solicite uma nova recuperação administrativa.</p></section>'), 410);
+  }
+  if (request.method === "GET") return htmlResponse(recoveryPage(url.pathname));
+  if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  if (!sameOrigin(request, url)) return new Response("Forbidden", { status: 403 });
+  const form = await request.formData();
+  const pass = String(form.get("password") || ""), confirm = String(form.get("confirm") || "");
+  if (pass.length < 14 || pass.length > 128) return htmlResponse(recoveryPage(url.pathname).replace("Crie uma senha pessoal", "A senha precisa ter entre 14 e 128 caracteres. Crie uma senha pessoal."), 400);
+  if (pass !== confirm) return htmlResponse(recoveryPage(url.pathname).replace("Crie uma senha pessoal", "As senhas não coincidem. Tente novamente."), 400);
+  const salt = randomHex(16), hashed = await passwordHash(pass, salt, PASSWORD_ITERATIONS);
+  const credential = await getCredential(db);
+  if (!credential) return htmlResponse(adminShell("Conta não encontrada", '<section class="panel auth"><h1 class="title">Conta administrativa não encontrada</h1><p class="muted">A recuperação precisa ser refeita.</p></section>'), 404);
+  await db.batch([
+    db.prepare("UPDATE admin_credentials SET salt=?,password_hash=?,iterations=?,must_change=0 WHERE id=1").bind(salt, hashed, PASSWORD_ITERATIONS),
+    db.prepare("DELETE FROM admin_sessions"),
+    db.prepare("DELETE FROM admin_setup_tokens WHERE id=1")
+  ]);
+  return redirect(new URL("/admin", request.url).toString(), await createSession(db));
+}
+
 function formatDate(value) {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? "—" : new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(d);
@@ -261,6 +295,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     try {
+      if (url.pathname.startsWith("/admin/recovery/")) return await handleAdminRecovery(request, env, url);
       if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(request, env);
       if (url.pathname === "/index.php") return Response.redirect(new URL("/", request.url), 301);
       if (url.pathname === "/" && request.method === "GET") {
