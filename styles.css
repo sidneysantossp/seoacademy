@@ -390,6 +390,45 @@ h1 {
 }
 .site-footer p { margin: 0; color: var(--muted); font-size: 0.8125rem; }
 
+
+/* Desktop: keep the hero, newsletter and footer within one viewport. */
+@media (min-width: 981px) {
+    body { min-height: 100svh; overflow-y: hidden; }
+    .hero {
+        height: calc(100svh - 13rem);
+        min-height: 28rem;
+    }
+    .hero__content { padding-top: 8.25rem; }
+    h1 {
+        margin: 1.5rem 0 1.25rem;
+        font-size: clamp(3.25rem, 4.5vw, 4.25rem);
+    }
+    .hero__note::after { margin-top: 2rem; }
+    .newsletter {
+        min-height: 8.5rem;
+        margin-top: -6rem;
+    }
+    .newsletter__inner { min-height: 8.5rem; }
+    .site-footer { padding: 0.75rem 0 1rem; }
+    .site-footer__inner { min-height: 2.5rem; padding-top: 0.75rem; }
+}
+
+@media (min-width: 981px) and (max-height: 760px) {
+    .hero {
+        height: calc(100svh - 12rem);
+        min-height: 27rem;
+    }
+    .hero__content { padding-top: 6.75rem; }
+    h1 {
+        margin: 1.1rem 0 1rem;
+        font-size: clamp(3rem, 4vw, 3.75rem);
+    }
+    .hero__lead { margin-bottom: 0.75rem; font-size: 1.05rem; }
+    .hero__note { font-size: 0.9rem; }
+    .hero__note::after { margin-top: 1.25rem; }
+    .newsletter, .newsletter__inner { min-height: 8.25rem; }
+}
+
 @media (max-width: 1240px) {
     .hero__editorial, .hero__emblem { display: none; }
     .newsletter__inner { grid-template-columns: 2.625rem minmax(18rem, 1fr) minmax(31rem, 38rem); padding: 0 2.5rem; }
