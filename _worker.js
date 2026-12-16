@@ -77,7 +77,10 @@ function formatDate(value) {
   return Number.isNaN(d.getTime()) ? "—" : new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(d);
 }
 async function getCredential(db) {
-  return db.prepare("SELECT username,salt,password_hash,iterations FROM admin_credentials WHERE id=1").first();
+  return db.prepare("SELECT username,salt,password_hash,iterations,must_change FROM admin_credentials WHERE id=1").first();
+}
+function changePasswordPage(message = "") {
+  return adminShell("Definir nova senha", '<section class="panel auth"><p class="eyebrow">Segurança da conta</p><h1 class="title">Defina sua senha</h1><p class="muted">Por segurança, o acesso temporário precisa ser substituído por uma senha sua antes de abrir o painel.</p>' + (message ? '<p class="notice error">' + esc(message) + '</p>' : '') + '<form method="post" action="/admin/change-password"><div class="field"><label for="password">Nova senha (mínimo 14 caracteres)</label><input id="password" name="password" type="password" minlength="14" autocomplete="new-password" required></div><div class="field"><label for="confirm">Confirmar nova senha</label><input id="confirm" name="confirm" type="password" minlength="14" autocomplete="new-password" required></div><button type="submit" style="width:100%">Salvar nova senha</button></form></section>');
 }
 async function createSession(db) {
   const token = randomHex(32), hash = await sha256(token);
@@ -126,11 +129,14 @@ async function handleAdmin(request, env) {
   const db = env.NEWSLETTER_DB, url = new URL(request.url);
   if (!db) return htmlResponse(adminShell("Indisponível", '<section class="panel"><h1 class="title">Painel indisponível</h1><p class="muted">Banco de dados ainda não conectado.</p></section>'), 503);
   if (url.pathname === "/admin" && request.method === "GET") {
-    if (!(await getCredential(db))) {
+    const credential = await getCredential(db);
+    if (!credential) {
       const token = await db.prepare("SELECT id FROM admin_setup_tokens WHERE expires_at>?").bind(new Date().toISOString()).first();
       return token ? htmlResponse(setupPage()) : htmlResponse(adminShell("Configuração expirada", '<section class="panel auth"><h1 class="title">Código expirado</h1><p class="muted">Solicite um novo código de primeiro acesso.</p></section>'), 403);
     }
-    return await isAdmin(request, db) ? htmlResponse(await dashboard(request, db)) : htmlResponse(loginPage());
+    if (!(await isAdmin(request, db))) return htmlResponse(loginPage());
+    if (Number(credential.must_change || 0) === 1) return redirect(new URL("/admin/change-password", request.url).toString());
+    return htmlResponse(await dashboard(request, db));
   }
   if (url.pathname === "/admin/setup" && request.method === "POST") {
     if (!sameOrigin(request, url)) return new Response("Forbidden", { status: 403 });
@@ -156,6 +162,24 @@ async function handleAdmin(request, env) {
     if (!credential || username !== credential.username || !pass || pass.length > 128) return htmlResponse(loginPage("Usuário ou senha incorretos."), 401);
     const attempted = await passwordHash(pass, credential.salt, Number(credential.iterations));
     if (!safeEqual(attempted, credential.password_hash)) return htmlResponse(loginPage("Usuário ou senha incorretos."), 401);
+    const destination = Number(credential.must_change || 0) === 1 ? "/admin/change-password" : "/admin";
+    return redirect(new URL(destination, request.url).toString(), await createSession(db));
+  }
+  if (url.pathname === "/admin/change-password" && request.method === "GET") {
+    if (!(await isAdmin(request, db))) return htmlResponse(loginPage("Faça login para continuar."), 401);
+    return htmlResponse(changePasswordPage());
+  }
+  if (url.pathname === "/admin/change-password" && request.method === "POST") {
+    if (!sameOrigin(request, url)) return new Response("Forbidden", { status: 403 });
+    if (!(await isAdmin(request, db))) return htmlResponse(loginPage("Sua sessão expirou. Entre novamente."), 401);
+    const form = await request.formData(), pass = String(form.get("password") || ""), confirm = String(form.get("confirm") || "");
+    if (pass.length < 14 || pass.length > 128) return htmlResponse(changePasswordPage("A senha precisa ter entre 14 e 128 caracteres."), 400);
+    if (pass !== confirm) return htmlResponse(changePasswordPage("As senhas não coincidem."), 400);
+    const salt = randomHex(16), hashed = await passwordHash(pass, salt, PASSWORD_ITERATIONS);
+    await db.batch([
+      db.prepare("UPDATE admin_credentials SET salt=?,password_hash=?,iterations=?,must_change=0 WHERE id=1").bind(salt, hashed, PASSWORD_ITERATIONS),
+      db.prepare("DELETE FROM admin_sessions")
+    ]);
     return redirect(new URL("/admin", request.url).toString(), await createSession(db));
   }
   if (url.pathname === "/admin/logout" && request.method === "POST") {
