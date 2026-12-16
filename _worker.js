@@ -236,13 +236,21 @@ async function handleNewsletter(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return handleAdmin(request, env);
-    if (url.pathname === "/index.php") return Response.redirect(new URL("/", request.url), 301);
-    if (url.pathname === "/" && request.method === "GET") {
-      const existing = readCookie(request, TOKEN_COOKIE), token = TOKEN_PATTERN.test(existing) ? existing : randomHex(32);
-      return renderPage(request, env, token);
+    try {
+      if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(request, env);
+      if (url.pathname === "/index.php") return Response.redirect(new URL("/", request.url), 301);
+      if (url.pathname === "/" && request.method === "GET") {
+        const existing = readCookie(request, TOKEN_COOKIE), token = TOKEN_PATTERN.test(existing) ? existing : randomHex(32);
+        return await renderPage(request, env, token);
+      }
+      if (url.pathname === "/" && request.method === "POST") return await handleNewsletter(request, env);
+      return await env.ASSETS.fetch(request);
+    } catch (error) {
+      const errorName = error && typeof error.name === "string" ? error.name : "Error";
+      const errorMessage = error && typeof error.message === "string" ? error.message.slice(0, 240) : "unknown";
+      console.error("seoacademy_worker_exception", { path: url.pathname, method: request.method, name: errorName, message: errorMessage });
+      const headers = securityHeaders({ "Content-Type": "text/html; charset=utf-8" });
+      return new Response("<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Serviço temporariamente indisponível | SEO Academy</title><body style=\"margin:0;background:#080a0c;color:#edf0f2;font:16px system-ui;display:grid;min-height:100vh;place-items:center\"><main style=\"max-width:520px;padding:32px\"><p style=\"letter-spacing:.2em;color:#9aa4ad;font-size:12px\">SEO ACADEMY</p><h1 style=\"font-weight:550\">Não foi possível concluir esta solicitação.</h1><p style=\"color:#9aa4ad;line-height:1.6\">O serviço encontrou uma falha temporária. Atualize a página e tente novamente.</p><a style=\"color:#edf0f2\" href=\"/\">Voltar ao site</a></main></body></html>", { status: 500, headers });
     }
-    if (url.pathname === "/" && request.method === "POST") return handleNewsletter(request, env);
-    return env.ASSETS.fetch(request);
   }
 };
