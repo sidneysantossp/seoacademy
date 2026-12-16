@@ -2,7 +2,7 @@ const TOKEN_COOKIE = "seoacademy_form_token";
 const ADMIN_COOKIE = "seoacademy_admin_session";
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const WHATSAPP_URL = "https://wa.me/5511996384376?text=Ol%C3%A1%2C%20conheci%20a%20SEO%20Academy%20e%20gostaria%20de%20falar%20com%20voc%C3%AAs.";
-const GENERIC_ERROR = "O acesso ainda não pôde ser solicitado. Fale com a SEO Academy pelo WhatsApp.";
+const GENERIC_ERROR = "Não foi possível concluir sua inscrição agora. Tente novamente ou fale com a SEO Academy pelo WhatsApp."
 const PASSWORD_ITERATIONS = 100000;
 const ADMIN_RECOVERY_TOKEN_HASH = "dda67bab7a7ae95951e8ef2cd80d9c53e7e11e6f523affa8d7560b0c61f5a5f3";
 const SESSION_HOURS = 12;
@@ -271,7 +271,7 @@ async function handleNewsletter(request, env) {
   try { form = await request.formData(); } catch { return renderPage(request, env, cookieToken, { statusType: "error", message: GENERIC_ERROR }); }
   const submittedToken = form.get("form_token"), value = form.get("email"), email = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (typeof submittedToken !== "string" || submittedToken !== cookieToken) return renderPage(request, env, cookieToken, { statusType: "error", message: GENERIC_ERROR });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return renderPage(request, env, cookieToken, { statusType: "error", message: "Informe um e-mail válido para solicitar acesso.", email, emailInvalid: true });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return renderPage(request, env, cookieToken, { statusType: "error", message: "Informe um e-mail válido para receber atualizações.", email, emailInvalid: true });
   const db = env.NEWSLETTER_DB;
   if (!db) return renderPage(request, env, cookieToken, { statusType: "error", message: GENERIC_ERROR, email });
   try {
@@ -286,7 +286,7 @@ async function handleNewsletter(request, env) {
       if (!inserted?.id) throw new Error("Newsletter insert failed");
       await db.prepare("INSERT INTO newsletter_events (subscriber_id,event_type,source) VALUES (?,'subscribed','seoacademy.com.br')").bind(inserted.id).run();
     }
-    return renderPage(request, env, cookieToken, { statusType: "success", message: "Sua solicitação de acesso foi recebida." });
+    return renderPage(request, env, cookieToken, { statusType: "success", message: "Inscrição confirmada! Seu e-mail foi cadastrado para receber as próximas atualizações da SEO Academy." });
   } catch {
     return renderPage(request, env, cookieToken, { statusType: "error", message: GENERIC_ERROR, email });
   }
