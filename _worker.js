@@ -286,7 +286,7 @@ async function handleNewsletter(request, env) {
       if (!inserted?.id) throw new Error("Newsletter insert failed");
       await db.prepare("INSERT INTO newsletter_events (subscriber_id,event_type,source) VALUES (?,'subscribed','seoacademy.com.br')").bind(inserted.id).run();
     }
-    return renderPage(request, env, cookieToken, { statusType: "success", message: "Inscrição confirmada! Seu e-mail foi cadastrado para receber as próximas atualizações da SEO Academy." });
+    return renderPage(request, env, cookieToken, { statusType: "success", message: "Cadastro confirmado! Seu e-mail foi incluído na lista de atualizações da SEO Academy." });
   } catch {
     return renderPage(request, env, cookieToken, { statusType: "error", message: GENERIC_ERROR, email });
   }
