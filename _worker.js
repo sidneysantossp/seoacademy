@@ -3,7 +3,7 @@ const ADMIN_COOKIE = "seoacademy_admin_session";
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const WHATSAPP_URL = "https://wa.me/5511996384376?text=Ol%C3%A1%2C%20conheci%20a%20SEO%20Academy%20e%20gostaria%20de%20falar%20com%20voc%C3%AAs.";
 const GENERIC_ERROR = "O acesso ainda não pôde ser solicitado. Fale com a SEO Academy pelo WhatsApp.";
-const PASSWORD_ITERATIONS = 210000;
+const PASSWORD_ITERATIONS = 100000;
 const SESSION_HOURS = 12;
 
 function readCookie(request, name) {
@@ -261,20 +261,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     try {
-      if (url.pathname === "/__auth_probe_2342817d7d00cc82fcd8d9abf2ad7115" && request.method === "GET") {
-        const startedAt = Date.now();
-        try {
-          const db = env.NEWSLETTER_DB;
-          if (!db) return Response.json({ ok: false, stage: "d1-binding-missing" }, { status: 503 });
-          const credential = await getCredential(db);
-          if (!credential) return Response.json({ ok: false, stage: "credential-missing" }, { status: 404 });
-          await passwordHash("diagnostic-probe-only", credential.salt, Number(credential.iterations));
-          const sessionCheck = await db.prepare("SELECT COUNT(*) AS n FROM admin_sessions").first();
-          return Response.json({ ok: true, credential: true, pbkdf2Iterations: Number(credential.iterations), pbkdf2Ms: Date.now() - startedAt, sessionTableReadable: !!sessionCheck }, { headers: { "Cache-Control": "no-store" } });
-        } catch (probeError) {
-          return Response.json({ ok: false, stage: "probe-exception", errorName: String(probeError?.name || "Error"), error: String(probeError?.message || "unknown").slice(0, 180) }, { status: 500, headers: { "Cache-Control": "no-store" } });
-        }
-      }
       if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(request, env);
       if (url.pathname === "/index.php") return Response.redirect(new URL("/", request.url), 301);
       if (url.pathname === "/" && request.method === "GET") {
