@@ -91,7 +91,7 @@ button, input { font: inherit; }
 .hero {
     position: relative;
     display: grid;
-    min-height: max(52.5rem, 82svh);
+    min-height: max(45rem, 72svh);
     overflow: clip;
     isolation: isolate;
 }
@@ -114,7 +114,7 @@ button, input { font: inherit; }
     align-self: start;
     width: min(calc(100% - 7.5rem), 88.5rem);
     margin: 0 auto;
-    padding: 12.75rem 1.5rem 0;
+    padding: 10.5rem 1.5rem 0;
 }
 
 .eyebrow {
@@ -397,8 +397,8 @@ h1 {
 
 @media (max-width: 980px) {
     .site-header__inner, .site-footer__inner, .hero__content, .newsletter { width: min(calc(100% - 5rem), 88.5rem); }
-    .hero { min-height: max(49rem, 84svh); }
-    .hero__content { padding-top: 11rem; }
+    .hero { min-height: max(42rem, 76svh); }
+    .hero__content { padding-top: 10rem; }
     h1 { font-size: clamp(3.35rem, 7vw, 4.5rem); }
     .newsletter { margin-top: -4.75rem; }
     .newsletter__inner { grid-template-columns: 2.625rem 1fr; gap: 1rem 1.25rem; padding: 2rem 2.5rem; }
@@ -413,7 +413,7 @@ h1 {
     .site-nav a + a { margin-left: 1rem; padding-left: 1rem; }
     .site-nav a + a::before { height: 1.65rem; }
 
-    .hero { min-height: max(47rem, 100svh); }
+    .hero { min-height: max(42rem, 90svh); }
     .hero__visual {
         background-image:
             linear-gradient(90deg, rgba(7, 8, 9, 0.97) 0%, rgba(7, 8, 9, 0.88) 73%, rgba(7, 8, 9, 0.6) 100%),
