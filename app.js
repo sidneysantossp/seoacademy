@@ -41,7 +41,7 @@
             event.preventDefault();
             form.classList.add('is-invalid');
             email.setAttribute('aria-invalid', 'true');
-            status.textContent = 'Informe um e-mail válido para solicitar acesso.';
+            status.textContent = 'Informe um e-mail válido para receber atualizações.';
             status.classList.add('newsletter__status--error');
             status.dataset.clientMessage = 'invalid';
             email.focus();
@@ -51,6 +51,6 @@
         form.classList.remove('is-invalid');
         form.setAttribute('aria-busy', 'true');
         submit.disabled = true;
-        submit.textContent = 'Solicitando…';
+        submit.textContent = 'Inscrevendo…';
     });
 })();
